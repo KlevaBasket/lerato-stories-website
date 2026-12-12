@@ -96,14 +96,14 @@ export default function AppBanner() {
             pointerEvents: "none",
           }} />
           <img
-            src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/app-screenshot.png`}
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/app-showcase.png`}
             alt="Lerato Stories App"
             draggable={false}
             style={{
-              height: 340,
+              height: 360,
               width: "auto",
-              borderRadius: 24,
-              boxShadow: "0 24px 60px rgba(0,0,0,0.7), 0 0 0 1px rgba(212,160,67,0.15)",
+              maxWidth: "100%",
+              filter: "drop-shadow(0 24px 40px rgba(0,0,0,0.6))",
               position: "relative",
               zIndex: 1,
             }}
@@ -112,16 +112,6 @@ export default function AppBanner() {
 
       </div>
 
-    <style jsx>{`
-      .app-screenshot-wrap {
-        display: none;
-      }
-      @media (min-width: 768px) {
-        .app-screenshot-wrap {
-          display: flex;
-        }
-      }
-    `}</style>
     </section>
   );
 }

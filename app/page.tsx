@@ -1,38 +1,27 @@
-import { getPublishedBooks, getNewBooks, getDistinctStories, getFeaturedBooks } from "./lib/data";
+import { getPublishedBooks, getBookGenres, getGenreOrder, withGenres, getPublishedVideos } from "./lib/data";
 import Navbar from "./components/Navbar";
 import Hero from "./components/Hero";
-import NewRow from "./components/NewRow";
-import BooksGrid from "./components/BooksGrid";
+import BookShelf from "./components/BookShelf";
+import Microdramas from "./components/Microdramas";
 import AppBanner from "./components/AppBanner";
+import AuthorBand from "./components/AuthorBand";
+import ValueProps from "./components/ValueProps";
 import Footer from "./components/Footer";
 
-
 export default async function Home() {
-  const [allBooks, newBooks, featuredBooks, stories] = await Promise.all([
-    getPublishedBooks(),
-    getNewBooks(8),
-    getFeaturedBooks(5),
-    getDistinctStories(),
-  ]);
+  const [books, genres, genreOrder, videos] = await Promise.all([getPublishedBooks(), getBookGenres(), getGenreOrder(), getPublishedVideos(12)]);
+  const allBooks = withGenres(books, genres);
 
   return (
     <main style={{ minHeight: "100vh", background: "#100408" }}>
       <Navbar />
-      <Hero books={featuredBooks.length > 0 ? featuredBooks : newBooks.slice(0, 5)} />
-
+      <Hero />
       <div style={{ maxWidth: 1280, margin: "0 auto", padding: "0 24px 24px" }}>
-        <div style={{ paddingTop: 40 }}>
-          <NewRow books={newBooks} />
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 16, margin: "8px 0 24px" }}>
-          <div style={{ flex: 1, height: 1, background: "rgba(212,160,67,0.08)" }} />
-          <span style={{ fontFamily: "'Inter',sans-serif", fontSize: 10, color: "rgba(212,160,67,0.3)", letterSpacing: "0.25em", textTransform: "uppercase" }}>All Books</span>
-          <div style={{ flex: 1, height: 1, background: "rgba(212,160,67,0.08)" }} />
-        </div>
-
-        <BooksGrid initialBooks={allBooks} stories={stories} title="Trending" sectionId="books" />
+        <BookShelf books={allBooks} genreOrder={genreOrder} />
+        <Microdramas videos={videos} />
         <AppBanner />
+        <AuthorBand />
+        <ValueProps />
         <Footer />
       </div>
     </main>

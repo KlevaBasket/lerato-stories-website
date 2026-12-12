@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import type { Book, Author } from "./supabase";
+import type { Book, Author, ShortVideo } from "./supabase";
 
 // ─── Books ───────────────────────────────────────────────────────────────────
 // author_name is a direct column on the books table — no join needed.
@@ -109,4 +109,85 @@ export function getCoverUrl(cover_image_url: string | null): string | null {
   if (cover_image_url.startsWith("http")) return cover_image_url;
   const { data } = supabase.storage.from("Covers").getPublicUrl(cover_image_url);
   return data?.publicUrl ?? null;
+}
+
+// ─── Short videos (microdramas) ──────────────────────────────────────────────
+// Table: short_videos   Storage bucket: videos (public)
+// If the table doesn't exist yet this quietly returns [] and the site shows "Coming Soon".
+
+export async function getPublishedVideos(limit = 12): Promise<ShortVideo[]> {
+  const { data, error } = await supabase
+    .from("short_videos")
+    .select("id, title, description, author_name, video_url, poster_url, is_published, sort_order, created_at")
+    .eq("is_published", true)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    if (error.code !== "PGRST205" && error.code !== "42P01") console.error("getPublishedVideos:", JSON.stringify(error));
+    return [];
+  }
+  return (data ?? []) as ShortVideo[];
+}
+
+export function getVideoStorageUrl(pathOrUrl: string | null): string | null {
+  if (!pathOrUrl) return null;
+  if (pathOrUrl.startsWith("http")) return pathOrUrl;
+  const { data } = supabase.storage.from("videos").getPublicUrl(pathOrUrl);
+  return data?.publicUrl ?? null;
+}
+
+// ─── Genres ──────────────────────────────────────────────────────────────────
+// Fetched separately so the site keeps working before the "genre" column exists.
+export const GENRES = ["Romance", "Drama", "Royalty", "Mystery", "Contemporary", "Children's", "Educational"];
+
+export async function getBookGenres(): Promise<Record<string, string>> {
+  const { data, error } = await supabase
+    .from("books")
+    .select("id, genre")
+    .eq("is_published", true)
+    .not("genre", "is", null);
+
+  if (error) {
+    // 42703 = column does not exist yet; PostgREST reports it as code 42703 or a "column ... does not exist" message
+    if (error.code !== "42703" && !/genre/i.test(error.message ?? "")) console.error("getBookGenres:", JSON.stringify(error));
+    return {};
+  }
+  const map: Record<string, string> = {};
+  (data ?? []).forEach((r: { id: string; genre: string | null }) => { if (r.genre) map[r.id] = r.genre; });
+  return map;
+}
+
+export function withGenres(books: Book[], genres: Record<string, string>): Book[] {
+  return books.map(b => ({ ...b, genre: genres[b.id] ?? null }));
+}
+
+// Genre names in the order set in the "genres" table (sort_order). Returns [] if unreadable.
+export async function getGenreOrder(): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("genres")
+    .select("name, sort_order")
+    .order("sort_order", { ascending: true });
+
+  if (error) { console.error("getGenreOrder:", JSON.stringify(error)); return []; }
+  return (data ?? []).map((g: { name: string }) => (g.name ?? "").trim()).filter(Boolean);
+}
+
+// Pills: genres that at least one book uses, in the "genres" table order (others A–Z after)
+export function distinctGenres(books: Book[], order: string[] = []): string[] {
+  const seen = new Map<string, string>();
+  books.forEach(b => {
+    const g = (b.genre ?? "").trim();
+    if (g && g.length <= 30 && !seen.has(g.toLowerCase())) seen.set(g.toLowerCase(), g);
+  });
+  const ranked = (order.length ? order : GENRES).map(g => g.toLowerCase());
+  const pretty = new Map(order.map(g => [g.toLowerCase(), g]));
+  return [...seen.entries()]
+    .sort(([a], [b]) => {
+      const ia = ranked.indexOf(a), ib = ranked.indexOf(b);
+      if (ia !== -1 || ib !== -1) return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+      return a.localeCompare(b);
+    })
+    .map(([k, v]) => pretty.get(k) ?? v);
 }

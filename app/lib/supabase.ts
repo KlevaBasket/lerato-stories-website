@@ -14,6 +14,7 @@ export interface Book {
   cover_image_url: string | null;
   book_text: string | null;        // full text — we slice first 200 chars for preview
   story: string | null;
+  genre?: string | null;           // optional: added by supabase/add_genre.sql
   rating: string | null;
   total_pages: number | null;
   price_zar: number | null;
@@ -41,4 +42,16 @@ export interface Author {
   email?: string | null;
   phone?: string | null;
   book_count?: number;
+}
+
+export interface ShortVideo {
+  id: string;
+  title: string;
+  description: string | null;
+  author_name: string | null;
+  video_url: string;          // path inside the "videos" bucket, or a full URL
+  poster_url: string | null;  // path inside the "videos" bucket, or a full URL
+  is_published: boolean;
+  sort_order: number | null;
+  created_at: string;
 }
