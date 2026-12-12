@@ -17,8 +17,8 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          NEXT_PUBLIC_BASE_PATH: public_html/lerato/
-      - name: Install lifts
+          NEXT_PUBLIC_BASE_PATH: /lerato
+      - name: Install lftp
         run: sudo apt-get update && sudo apt-get install -y lftp
       - name: Upload with lftp
         env:
@@ -32,6 +32,6 @@ jobs:
           set ssl:verify-certificate no
           set net:max-retries 3
           set net:timeout 30
-          mirror -R --parallel=2 --verbose out/ lerato/
+          mirror -R --parallel=2 --verbose out/ public_html/lerato/
           quit
           LFTP
