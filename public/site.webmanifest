@@ -1,0 +1,13 @@
+{
+  "name": "Lerato Stories",
+  "short_name": "Lerato",
+  "description": "African romance stories told authentically.",
+  "start_url": "/lerato/",
+  "display": "standalone",
+  "background_color": "#100408",
+  "theme_color": "#100408",
+  "icons": [
+    { "src": "/lerato/favicon-192x192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/lerato/favicon-512x512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
