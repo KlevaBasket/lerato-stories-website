@@ -32,7 +32,7 @@ jobs:
           set ssl:verify-certificate no
           set net:max-retries 3
           set net:timeout 30
-          mirror -R --parallel=2 --verbose out/ lerato/
+          mirror -R --parallel=2 --verbose out/ public_html/lerato/
           quit
           LFTP
       - name: List remote folder
