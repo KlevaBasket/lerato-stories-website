@@ -27,6 +27,5 @@ jobs:
           security: loose
           local-dir: ./out/
           server-dir: ./lerato/
-          dry-run: true
           exclude: |
             **/admin/**
