@@ -35,3 +35,17 @@ jobs:
           mirror -R --parallel=2 --verbose out/ lerato/
           quit
           LFTP
+      - name: List remote folder
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER" <<LFTP
+          set ftp:ssl-force true
+          set ssl:verify-certificate no
+          pwd
+          cls -1 .
+          cls -1 lerato
+          quit
+          LFTP
