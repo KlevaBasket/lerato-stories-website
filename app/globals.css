@@ -159,3 +159,7 @@ a { -webkit-tap-highlight-color: transparent; }
 
 .app-screenshot-wrap { justify-content: center; }
 @media (max-width: 767px) { .app-screenshot-wrap img { height: 300px !important; } }
+
+/* Book popup */
+.bm-grid { display: grid; grid-template-columns: 1fr; gap: 28px; padding: 44px 22px 28px; }
+@media (min-width: 800px) { .bm-grid { grid-template-columns: 320px 1fr; gap: 48px; padding: 48px 48px 48px 40px; } }
