@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Books — Lerato Stories</title>
+<meta name="description" content="Browse every romance e-book on Lerato Stories. Read the first chapters free in the app.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="../vendor/supabase.js"></script>
+<script src="../config.js"></script>
+<style>
+:root{--bg:#1A0510;--surface:#2A0A1A;--surface2:#3A1228;--border:rgba(242,230,216,0.12);
+  --accent:#E8A838;--cream:#F2E6D8;--muted:rgba(242,230,216,0.6);}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--cream);font-family:'DM Sans',sans-serif;font-size:15px;min-height:100vh;
+  background-image:radial-gradient(ellipse at 15% 0%,rgba(232,168,56,0.07) 0%,transparent 55%),
+  radial-gradient(ellipse at 90% 100%,rgba(180,20,80,0.09) 0%,transparent 55%);}
+a{color:inherit;text-decoration:none;}
+header{position:sticky;top:0;z-index:20;background:rgba(26,5,16,0.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);}
+.bar{max-width:1180px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:22px;}
+.brand{font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:700;color:var(--accent);letter-spacing:.03em;margin-right:auto;}
+nav{display:flex;gap:20px;font-size:14px;}
+nav a{color:var(--muted);padding:4px 0;border-bottom:2px solid transparent;}
+nav a:hover{color:var(--cream);}nav a.on{color:var(--cream);border-color:var(--accent);}
+main{max-width:1180px;margin:0 auto;padding:34px 20px 70px;}
+h1{font-family:'Cormorant Garamond',serif;font-size:44px;font-weight:600;line-height:1.1;}
+.sub{color:var(--muted);margin-top:8px;max-width:560px;line-height:1.55;}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:26px 0 14px;}
+.search{flex:1 1 240px;max-width:380px;background:var(--surface2);border:1px solid var(--border);border-radius:999px;
+  padding:11px 18px;color:var(--cream);font-family:inherit;font-size:14px;outline:none;}
+.search:focus{border-color:var(--accent);}
+.sort{background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:11px 16px;color:var(--cream);
+  font-family:inherit;font-size:14px;outline:none;cursor:pointer;}
+.sort option{background:var(--surface2);}
+.count{margin-left:auto;color:var(--muted);font-size:13px;}
+.pills{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;scrollbar-width:thin;}
+.pill{flex-shrink:0;border:1px solid var(--border);background:transparent;color:var(--cream);border-radius:999px;
+  padding:8px 16px;font-family:inherit;font-size:13px;cursor:pointer;transition:all .15s;white-space:nowrap;}
+.pill:hover{border-color:var(--accent);}
+.pill.on{background:var(--accent);border-color:var(--accent);color:#1A0510;font-weight:500;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:26px 20px;margin-top:10px;}
+.card{cursor:pointer;display:flex;flex-direction:column;gap:10px;text-align:left;background:none;border:none;color:inherit;font-family:inherit;}
+.cov{position:relative;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,#4a1330,#2A0A1A);
+  border:1px solid var(--border);transition:transform .18s,box-shadow .18s;}
+.card:hover .cov,.card:focus-visible .cov{transform:translateY(-4px);box-shadow:0 12px 28px rgba(0,0,0,.45);}
+.cov img{width:100%;height:100%;object-fit:cover;display:block;}
+.cov .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:14px;text-align:center;
+  font-family:'Cormorant Garamond',serif;font-size:20px;color:var(--accent);}
+.badge{position:absolute;top:8px;left:8px;background:var(--accent);color:#1A0510;font-size:10px;font-weight:600;letter-spacing:.06em;
+  text-transform:uppercase;padding:3px 8px;border-radius:999px;}
+.card .t{font-family:'Cormorant Garamond',serif;font-size:19px;font-weight:600;line-height:1.2;}
+.card .a{color:var(--muted);font-size:13px;margin-top:-4px;}
+.card .p{color:var(--accent);font-weight:500;font-size:14px;}
+.state{text-align:center;color:var(--muted);padding:70px 10px;line-height:1.6;}
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 22px;border-radius:10px;border:none;cursor:pointer;
+  font-family:inherit;font-size:14px;font-weight:500;background:var(--accent);color:#1A0510;}
+.btn:hover{filter:brightness(1.08);}
+.btn.ghost{background:transparent;color:var(--cream);border:1px solid var(--border);}
+.btn.ghost:hover{border-color:var(--accent);}
+/* modal */
+.ov{position:fixed;inset:0;background:rgba(10,2,6,.78);z-index:50;display:none;align-items:center;justify-content:center;padding:18px;}
+.ov.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:18px;max-width:720px;width:100%;max-height:92vh;
+  overflow-y:auto;position:relative;padding:28px;}
+.x{position:absolute;top:12px;right:14px;background:none;border:none;color:var(--muted);font-size:26px;cursor:pointer;line-height:1;}
+.x:hover{color:var(--cream);}
+.mrow{display:flex;gap:24px;}
+.mcov{width:190px;flex-shrink:0;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:var(--surface2);border:1px solid var(--border);}
+.mcov img{width:100%;height:100%;object-fit:cover;display:block;}
+.modal h2{font-family:'Cormorant Garamond',serif;font-size:32px;line-height:1.1;font-weight:600;}
+.modal .st{color:var(--muted);font-style:italic;margin-top:4px;font-family:'Cormorant Garamond',serif;font-size:18px;}
+.modal .by{color:var(--muted);margin-top:8px;}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+.chip{font-size:12px;border:1px solid var(--border);border-radius:999px;padding:5px 12px;color:var(--cream);}
+.desc{margin-top:16px;line-height:1.65;color:rgba(242,230,216,.88);white-space:pre-line;}
+.price{font-size:26px;color:var(--accent);font-weight:500;margin-top:16px;}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;}
+.note{margin-top:12px;font-size:12px;color:var(--muted);line-height:1.5;}
+footer{border-top:1px solid var(--border);padding:26px 20px;text-align:center;color:var(--muted);font-size:13px;}
+footer a{color:var(--accent);}
+@media(max-width:640px){
+  h1{font-size:34px;}.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:22px 14px;}
+  .mrow{flex-direction:column;align-items:center;text-align:center;}.mcov{width:150px;}.meta,.acts{justify-content:center;}
+  nav{gap:14px;font-size:13px;}.count{margin-left:0;width:100%;}
+}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="brand" href="../">Lerato Stories</a>
+  <nav><a href="../">Home</a><a class="on" href="./">Books</a><a href="../authors/">Authors</a></nav>
+</div></header>
+
+<main>
+  <h1>All Books</h1>
+  <p class="sub">Every Lerato Stories romance in one place. Start reading free in the app, then keep the ones you love.</p>
+  <div class="tools">
+    <input class="search" id="q" type="search" placeholder="Search by title or author" aria-label="Search books">
+    <select class="sort" id="sort" aria-label="Sort books">
+      <option value="new">Newest first</option>
+      <option value="az">Title A to Z</option>
+      <option value="low">Price: low to high</option>
+      <option value="high">Price: high to low</option>
+    </select>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="pills" id="pills" role="tablist" aria-label="Genres"></div>
+  <div id="grid" class="grid"></div>
+  <div id="state" class="state">Loading books…</div>
+</main>
+
+<footer>Read in the <a href="https://play.google.com/store/apps/details?id=com.mycompany.leratobooks">Lerato Stories app</a> · Card payments by PayFast</footer>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="modal" id="modal"></div></div>
+
+<script>
+const sb = supabase.createClient(LERATO_CONFIG.supabaseUrl, LERATO_CONFIG.supabaseAnonKey);
+const PLAY = 'https://play.google.com/store/apps/details?id=com.mycompany.leratobooks';
+const $ = id => document.getElementById(id);
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    if (attrs[k] == null || attrs[k] === false) continue;
+    if (k === 'class') e.className = attrs[k];
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]);
+    else e.setAttribute(k, attrs[k]);
+  }
+  kids.flat().forEach(c => { if (c != null) e.append(c.nodeType ? c : document.createTextNode(c)); });
+  return e;
+}
+
+let books = [], genres = [], genre = 'All', query = '', sortBy = 'new';
+const params = new URLSearchParams(location.search);
+if (params.get('genre')) genre = params.get('genre');
+
+const priceNum = b => (b.price_zar === null || b.price_zar === undefined || b.price_zar === '') ? null : Number(b.price_zar);
+const isFree = b => priceNum(b) === null && !b.requires_subscription;
+const money = n => 'R' + (Number.isInteger(n) ? n : n.toFixed(2));
+const priceText = b => { const p = priceNum(b); return p !== null ? money(p) : (isFree(b) ? 'Free' : 'In the app'); };
+
+async function load() {
+  const { data, error } = await sb.from('books')
+    .select('id,title,subtitle,author_name,description,cover_image_url,price_zar,free_chapter_count,rating,genre,featured,requires_subscription,total_pages,created_at')
+    .eq('is_published', true)
+    .order('created_at', { ascending: false })
+    .limit(1000);
+  if (error) { $('state').textContent = 'Could not load the books right now. Please refresh the page.'; console.error(error); return; }
+  books = data || [];
+
+  const present = [...new Set(books.map(b => (b.genre || '').trim()).filter(Boolean))];
+  let ordered = [];
+  try {
+    const g = await sb.from('genres').select('name,sort_order').order('sort_order', { ascending: true });
+    if (!g.error && g.data) ordered = g.data.map(x => x.name).filter(n => present.includes(n));
+  } catch (e) {}
+  genres = [...ordered, ...present.filter(n => !ordered.includes(n)).sort((a, b) => a.localeCompare(b))];
+  if (genre !== 'All' && !genres.includes(genre)) genre = 'All';
+
+  drawPills(); render();
+  const open = params.get('book');
+  if (open) { const b = books.find(x => x.id === open); if (b) openBook(b, true); }
+}
+
+function drawPills() {
+  const wrap = $('pills'); wrap.replaceChildren();
+  ['All', ...genres].forEach(g => {
+    wrap.append(el('button', { class: 'pill' + (g === genre ? ' on' : ''), role: 'tab', 'aria-selected': g === genre ? 'true' : 'false',
+      onclick: () => { genre = g; syncUrl(); drawPills(); render(); } }, g));
+  });
+}
+function syncUrl() {
+  const u = new URL(location.href);
+  if (genre === 'All') u.searchParams.delete('genre'); else u.searchParams.set('genre', genre);
+  history.replaceState(null, '', u);
+}
+
+function visible() {
+  const q = query.trim().toLowerCase();
+  let list = books.filter(b => (genre === 'All' || (b.genre || '').trim() === genre) &&
+    (!q || (b.title || '').toLowerCase().includes(q) || (b.author_name || '').toLowerCase().includes(q)));
+  const p = b => priceNum(b) === null ? -1 : priceNum(b);
+  if (sortBy === 'az') list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+  else if (sortBy === 'low') list.sort((a, b) => p(a) - p(b));
+  else if (sortBy === 'high') list.sort((a, b) => p(b) - p(a));
+  else list.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return list;
+}
+
+function render() {
+  const list = visible(), grid = $('grid');
+  grid.replaceChildren();
+  $('count').textContent = list.length + (list.length === 1 ? ' book' : ' books');
+  $('state').style.display = list.length ? 'none' : 'block';
+  if (!list.length) { $('state').textContent = books.length ? 'No books match your search.' : 'No books have been published yet. Check back soon.'; return; }
+  list.forEach(b => {
+    const cov = el('div', { class: 'cov' },
+      b.cover_image_url ? el('img', { src: b.cover_image_url, alt: '', loading: 'lazy' }) : el('div', { class: 'ph' }, b.title),
+      isFree(b) ? el('span', { class: 'badge' }, 'Free') : null);
+    grid.append(el('button', { class: 'card', onclick: () => openBook(b), 'aria-label': (b.title || '') + ', ' + priceText(b) },
+      cov, el('div', { class: 't' }, b.title), el('div', { class: 'a' }, b.author_name || ''), el('div', { class: 'p' }, priceText(b))));
+  });
+}
+
+function openBook(b, fromLink) {
+  const m = $('modal'); m.replaceChildren();
+  const free = Number(b.free_chapter_count) || 0;
+  const acts = el('div', { class: 'acts' });
+  if (priceNum(b) !== null && priceNum(b) >= 5) {
+    acts.append(el('a', { class: 'btn', href: '../buy/?book=' + encodeURIComponent(b.id) }, 'Buy by card · ' + money(priceNum(b))));
+  }
+  acts.append(el('a', { class: 'btn ghost', href: 'leratostories://book?bookId=' + encodeURIComponent(b.id) }, 'Open in the app'),
+              el('a', { class: 'btn ghost', href: PLAY, target: '_blank', rel: 'noopener' }, 'Get the app'));
+  m.append(
+    el('button', { class: 'x', 'aria-label': 'Close', onclick: closeBook }, '×'),
+    el('div', { class: 'mrow' },
+      el('div', { class: 'mcov' }, b.cover_image_url ? el('img', { src: b.cover_image_url, alt: '' }) : null),
+      el('div', {},
+        el('h2', { id: 'mt' }, b.title),
+        b.subtitle ? el('div', { class: 'st' }, b.subtitle) : null,
+        b.author_name ? el('div', { class: 'by' }, 'by ' + b.author_name) : null,
+        el('div', { class: 'meta' },
+          b.genre ? el('span', { class: 'chip' }, b.genre) : null,
+          free > 0 ? el('span', { class: 'chip' }, 'First ' + free + (free === 1 ? ' chapter' : ' chapters') + ' free') : null,
+          b.total_pages ? el('span', { class: 'chip' }, b.total_pages + ' pages') : null,
+          b.rating ? el('span', { class: 'chip' }, '★ ' + Number(b.rating).toFixed(1)) : null),
+        el('div', { class: 'price' }, priceText(b)),
+        acts)),
+    b.description ? el('div', { class: 'desc' }, b.description) : null,
+    el('p', { class: 'note' }, priceNum(b) !== null
+      ? 'One-time purchase, no subscription. Buying on the website unlocks the book in the app when you sign in with the same email.'
+      : 'Read it in the Lerato Stories app.'));
+  $('ov').classList.add('open');
+  if (!fromLink) { const u = new URL(location.href); u.searchParams.set('book', b.id); history.replaceState(null, '', u); }
+  m.scrollTop = 0;
+}
+function closeBook() {
+  $('ov').classList.remove('open');
+  const u = new URL(location.href); u.searchParams.delete('book'); history.replaceState(null, '', u);
+}
+$('ov').addEventListener('click', e => { if (e.target === $('ov')) closeBook(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBook(); });
+$('q').addEventListener('input', e => { query = e.target.value; render(); });
+$('sort').addEventListener('change', e => { sortBy = e.target.value; render(); });
+
+load();
+</script>
+</body>
+</html>

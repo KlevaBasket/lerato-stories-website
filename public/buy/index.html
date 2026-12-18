@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Buy — Lerato Stories</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="../vendor/supabase.js"></script>
+<script src="../config.js"></script>
+<style>
+:root{--bg:#1A0510;--surface:#2A0A1A;--surface2:#3A1228;--border:rgba(242,230,216,0.12);
+  --accent:#E8A838;--cream:#F2E6D8;--muted:rgba(242,230,216,0.55);--danger:#E57373;--ok:#66BB6A;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--cream);font-family:'DM Sans',sans-serif;font-size:15px;min-height:100vh;
+  display:flex;align-items:flex-start;justify-content:center;padding:32px 16px;
+  background-image:radial-gradient(ellipse at 20% 0%,rgba(232,168,56,0.07) 0%,transparent 60%);}
+.wrap{width:100%;max-width:440px;}
+.brand{text-align:center;font-family:'Cormorant Garamond',serif;font-size:26px;letter-spacing:.04em;margin-bottom:22px;color:var(--accent);}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;}
+.item{display:flex;gap:16px;align-items:flex-start;margin-bottom:20px;}
+.cover{width:88px;height:132px;border-radius:8px;object-fit:cover;background:var(--surface2);flex-shrink:0;}
+.item h1{font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:600;line-height:1.15;}
+.item .by{color:var(--muted);margin-top:4px;font-size:13px;}
+.price{margin-top:12px;font-size:22px;color:var(--accent);font-weight:500;}
+.tag{display:inline-block;margin-top:6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);}
+label{display:block;font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px;}
+input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;
+  color:var(--cream);font-family:inherit;font-size:15px;outline:none;}
+input:focus{border-color:var(--accent);}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;margin-top:16px;padding:13px 18px;border-radius:10px;border:none;
+  cursor:pointer;font-family:inherit;font-size:15px;font-weight:500;background:var(--accent);color:#1A0510;transition:filter .15s;}
+.btn:hover{filter:brightness(1.08);}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+.btn.ghost{background:transparent;color:var(--cream);border:1px solid var(--border);}
+.tabs{display:flex;gap:6px;margin-bottom:4px;}
+.tab{flex:1;padding:9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted);
+  font-family:inherit;font-size:13px;cursor:pointer;}
+.tab.on{background:var(--surface2);color:var(--cream);border-color:var(--accent);}
+.msg{margin-top:14px;font-size:13px;line-height:1.5;}
+.msg.err{color:var(--danger);}.msg.ok{color:var(--ok);}.msg.info{color:var(--muted);}
+.who{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-bottom:6px;}
+.link{background:none;border:none;color:var(--accent);cursor:pointer;font-family:inherit;font-size:12px;text-decoration:underline;}
+.fine{margin-top:16px;font-size:12px;color:var(--muted);line-height:1.55;text-align:center;}
+.center{text-align:center;}
+.big{font-family:'Cormorant Garamond',serif;font-size:28px;margin-bottom:8px;}
+.spin{width:22px;height:22px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;
+  animation:sp .8s linear infinite;margin:6px auto 12px;}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">Lerato Stories</div>
+  <div class="card" id="root"><div class="spin"></div><p class="center msg info">Loading…</p></div>
+  <p class="fine">Card payments are processed securely by PayFast. We never see or store your card details.</p>
+</div>
+
+<script>
+const sb = supabase.createClient(LERATO_CONFIG.supabaseUrl, LERATO_CONFIG.supabaseAnonKey);
+const root = document.getElementById('root');
+const qs = new URLSearchParams(location.search);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const orderId = qs.get('order');
+const kind = qs.get('series') ? 'series' : 'book';
+const itemId = qs.get('series') || qs.get('book');
+const cancelled = qs.get('cancelled') === '1';
+
+let session = null;
+let item = null;
+let mode = 'signin';   // signin | signup
+let busy = false;
+let note = null;       // {cls, text}
+let emailVal = '';     // kept so a failed attempt does not clear the email box
+let pollTimer = null;
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    if (attrs[k] == null || attrs[k] === false) continue;
+    if (k === 'class') e.className = attrs[k];
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]);
+    else e.setAttribute(k, attrs[k]);
+  }
+  kids.flat().forEach(c => { if (c != null) e.append(c.nodeType ? c : document.createTextNode(c)); });
+  return e;
+}
+const money = n => 'R' + (Number.isInteger(n) ? n : n.toFixed(2));
+function setNote(cls, text) { note = text ? { cls, text } : null; }
+
+async function fnError(error) {
+  try { const b = await error.context.json(); if (b && b.error) return b.error; } catch (e) {}
+  return error.message || 'Something went wrong.';
+}
+
+/* ───────── data ───────── */
+async function loadItem() {
+  const { data, error } = await sb.functions.invoke('payfast-checkout', { body: { action: 'info', kind, id: itemId } });
+  if (error) throw new Error(await fnError(error));
+  item = data;
+}
+
+/* ───────── auth ───────── */
+async function signIn(email, password) {
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+async function signUp(email, password) {
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.href } });
+  if (error) throw error;
+  if (!data.session) return 'confirm';
+}
+async function magicLink(email) {
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href } });
+  if (error) throw error;
+}
+
+/* ───────── pay ───────── */
+async function pay() {
+  busy = true; setNote(); render();
+  try {
+    const { data, error } = await sb.functions.invoke('payfast-checkout', { body: { action: 'checkout', kind, id: itemId } });
+    if (error) throw new Error(await fnError(error));
+    if (data.owned) { item.owned = true; busy = false; render(); return; }
+    const form = el('form', { method: 'post', action: data.url });
+    data.fields.forEach(([k, v]) => form.append(el('input', { type: 'hidden', name: k, value: v })));
+    document.body.append(form);
+    form.submit();
+  } catch (e) {
+    busy = false; setNote('err', e.message || String(e)); render();
+  }
+}
+
+/* ───────── views ───────── */
+function itemHeader() {
+  return el('div', { class: 'item' },
+    item.cover ? el('img', { class: 'cover', src: item.cover, alt: '' }) : el('div', { class: 'cover' }),
+    el('div', {},
+      el('h1', {}, item.title),
+      item.author ? el('div', { class: 'by' }, 'by ' + item.author) : null,
+      el('div', { class: 'tag' }, kind === 'series' ? 'Video series' : 'E-book'),
+      item.price ? el('div', { class: 'price' }, money(item.price)) : null));
+}
+function noteEl() { return note ? el('div', { class: 'msg ' + note.cls }, note.text) : null; }
+
+function authForm() {
+  const email = el('input', { type: 'email', id: 'em', placeholder: 'you@example.com', autocomplete: 'email', value: emailVal });
+  email.addEventListener('input', () => { emailVal = email.value; });
+  const pass = el('input', { type: 'password', id: 'pw', placeholder: mode === 'signup' ? 'Choose a password (6+ characters)' : 'Your password',
+    autocomplete: mode === 'signup' ? 'new-password' : 'current-password' });
+  const go = async () => {
+    const e = email.value.trim(), p = pass.value;
+    if (!e || !p) { setNote('err', 'Enter your email and password.'); return render(); }
+    busy = true; setNote(); render();
+    try {
+      if (mode === 'signup') {
+        const r = await signUp(e, p);
+        if (r === 'confirm') setNote('ok', 'Check your email to confirm your account, then come back to this page.');
+      } else await signIn(e, p);
+    } catch (err) { setNote('err', err.message || String(err)); }
+    busy = false; render();
+  };
+  pass.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); });
+  return el('div', {},
+    el('p', { class: 'msg info', style: 'margin:0 0 12px' }, 'Use the same email as in the Lerato Stories app, so the book appears in your library.'),
+    el('div', { class: 'tabs' },
+      el('button', { class: 'tab' + (mode === 'signin' ? ' on' : ''), onclick: () => { mode = 'signin'; setNote(); render(); } }, 'Sign in'),
+      el('button', { class: 'tab' + (mode === 'signup' ? ' on' : ''), onclick: () => { mode = 'signup'; setNote(); render(); } }, 'Create account')),
+    el('label', {}, 'Email'), email,
+    el('label', {}, 'Password'), pass,
+    el('button', { class: 'btn', disabled: busy ? '' : null, onclick: go }, busy ? 'Please wait…' : (mode === 'signup' ? 'Create account' : 'Sign in')),
+    el('button', { class: 'btn ghost', disabled: busy ? '' : null, onclick: async () => {
+      const e = email.value.trim();
+      if (!e) { setNote('err', 'Enter your email first.'); return render(); }
+      busy = true; setNote(); render();
+      try { await magicLink(e); setNote('ok', 'We emailed you a sign-in link. Open it on this device.'); }
+      catch (err) { setNote('err', err.message || String(err)); }
+      busy = false; render();
+    } }, 'Email me a sign-in link instead'),
+    noteEl());
+}
+
+function whoBar() {
+  return el('div', { class: 'who' },
+    el('span', {}, 'Signed in as ' + (session.user.email || 'you')),
+    el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); } }, 'Sign out'));
+}
+
+function viewItem() {
+  const kids = [itemHeader()];
+  if (cancelled) kids.push(el('div', { class: 'msg info', style: 'margin:-6px 0 12px' }, 'Payment cancelled. You have not been charged.'));
+  if (!item.price && !item.owned) {
+    kids.push(el('div', { class: 'msg err' }, 'This title cannot be bought online yet. Please use the app.'));
+  } else if (!session) {
+    kids.push(authForm());
+  } else if (item.owned) {
+    kids.push(whoBar(), el('div', { class: 'msg ok' }, 'You already own this. Open the Lerato Stories app and it will be in your library.'));
+  } else {
+    kids.push(whoBar(),
+      el('button', { class: 'btn', disabled: busy ? '' : null, onclick: pay }, busy ? 'Opening PayFast…' : 'Pay ' + money(item.price) + ' by card'),
+      el('div', { class: 'msg info center' }, 'One-time payment. Yours forever, no subscription.'),
+      noteEl());
+  }
+  root.replaceChildren(...kids);
+}
+
+function viewMessage(title, text, cls, withSpinner) {
+  root.replaceChildren(el('div', { class: 'center' },
+    withSpinner ? el('div', { class: 'spin' }) : null,
+    el('div', { class: 'big' }, title),
+    el('p', { class: 'msg ' + (cls || 'info') }, text)));
+}
+
+/* ───────── return from PayFast ───────── */
+async function viewOrder() {
+  if (!session) {
+    root.replaceChildren(el('div', { class: 'msg info', style: 'margin-bottom:8px' }, 'Sign in to see your order.'), authForm());
+    return;
+  }
+  viewMessage('Confirming your payment…', 'This usually takes a few seconds.', 'info', true);
+  let tries = 0;
+  clearInterval(pollTimer);
+  const check = async () => {
+    tries++;
+    const { data } = await sb.from('web_orders').select('status,item_title').eq('id', orderId).maybeSingle();
+    if (data && data.status === 'complete') {
+      clearInterval(pollTimer);
+      viewMessage('Payment received', (data.item_title || 'Your purchase') + ' is now unlocked. Open the Lerato Stories app, sign in with ' +
+        (session.user.email || 'this email') + ', and find it in your Library.', 'ok');
+    } else if (data && (data.status === 'cancelled' || data.status === 'failed')) {
+      clearInterval(pollTimer);
+      viewMessage('Payment not completed', 'You have not been charged. You can go back and try again.', 'err');
+    } else if (tries >= 30) {
+      clearInterval(pollTimer);
+      viewMessage('Still waiting for confirmation', 'If you paid, it can take a couple of minutes. Open the app and pull down to refresh your library. If it still does not appear, contact support with this reference: ' + orderId, 'info');
+    }
+  };
+  await check();
+  if (tries < 30 && root.querySelector('.spin')) pollTimer = setInterval(check, 2000);
+}
+
+/* ───────── render ───────── */
+async function render() {
+  if (orderId) {
+    if (!UUID.test(orderId)) return viewMessage('Link not valid', 'This order link looks wrong.', 'err');
+    return viewOrder();
+  }
+  if (!itemId || !UUID.test(itemId)) return viewMessage('Nothing to buy', 'Open this page from a book or series on the Lerato Stories website.', 'info');
+  if (!item) return;
+  viewItem();
+}
+
+(async function init() {
+  const s = await sb.auth.getSession();
+  session = s.data.session;
+  sb.auth.onAuthStateChange((ev, sess) => {
+    const was = session && session.user.id;
+    session = sess;
+    if (was !== (sess && sess.user.id)) {
+      // deferred: calling Supabase from inside this callback can deadlock
+      setTimeout(async () => {
+        if (item && itemId) { try { await loadItem(); } catch (e) {} }   // refresh "owned"
+        render();
+      }, 0);
+    }
+  });
+  if (!orderId && itemId && UUID.test(itemId)) {
+    try { await loadItem(); }
+    catch (e) { return viewMessage('Not available', e.message || 'This title could not be loaded.', 'err'); }
+  }
+  render();
+})();
+</script>
+</body>
+</html>
