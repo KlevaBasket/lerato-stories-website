@@ -6,7 +6,7 @@ import { AUTHOR_PORTAL_URL } from "../lib/assets";
 
 const NAV_ITEMS = [
   { label: "Home", href: "/" },
-  { label: "Books", href: "/#books" },
+  { label: "Books", href: "/books" },
   { label: "Microdramas", href: "/#microdramas", badge: "Coming Soon" },
   { label: "Authors", href: "/authors" },
   { label: "About", href: "/about" },

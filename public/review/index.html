@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <script src="../vendor/supabase.js"></script>
 <script src="../config.js"></script>
+<script src="../vendor/lerato-import.js"></script>
 <style>
 :root {
   --bg:      #1A0510;
@@ -238,7 +239,7 @@ select option{background:var(--surface2);}
 .preview-story{
   font-family:'Cormorant Garamond',serif;font-size:16px;
   line-height:1.8;color:rgba(242,230,216,0.9);
-  white-space:pre-wrap;max-height:400px;overflow-y:auto;
+  max-height:400px;overflow-y:auto;
   background:var(--surface2);border-radius:8px;padding:20px;margin-top:12px;
 }
 .preview-field{margin-bottom:14px;}
@@ -294,6 +295,11 @@ select option{background:var(--surface2);}
   padding:4px;display:flex;align-items:center;transition:color 0.15s;
 }
 .pw-toggle:hover{color:var(--cream);}
+
+/* ── book text import ── */
+.import-box{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px;}
+.import-status{font-size:11px;color:var(--muted);}
+.import-status.ok{color:#66BB6A;}.import-status.err{color:#E57373;}
 </style>
 </head>
 <body>
@@ -594,7 +600,7 @@ select option{background:var(--surface2);}
       </div>
 
       <div class="sect">Content</div>
-      <div class="form-group"><label>Book Text</label><textarea id="e-story" rows="12"></textarea></div>
+      <div class="form-group"><label>Book Text</label><div class="import-box"><input type="file" id="e-import-file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none" onchange="importStory('e', this)"><button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('e-import-file').click()">⬆ Upload Word / PDF</button><span class="import-status" id="e-import-status"></span></div><p class="hint" style="margin-bottom:8px">Upload a Word (.docx) or PDF and the formatting comes with it: bold, italic, underline, centred and right-aligned lines, sub-headings and chapter titles. Word files are best; scanned PDFs cannot be read. You can still edit the text below. Tags: <code>&lt;b&gt;bold&lt;/b&gt;</code> <code>&lt;i&gt;italic&lt;/i&gt;</code> <code>&lt;u&gt;underline&lt;/u&gt;</code> <code>&lt;center&gt;line&lt;/center&gt;</code> <code>&lt;right&gt;line&lt;/right&gt;</code> <code>&lt;h&gt;sub-heading&lt;/h&gt;</code></p><textarea id="e-story" rows="12"></textarea></div>
       <div class="form-group"><label>Free Chapter Count</label><input type="number" id="e-free" min="0"></div>
 
       <div class="sect">Pricing &amp; Store IDs</div>
@@ -1070,7 +1076,7 @@ function openPreview(bookId) {
 
   // Story
   const storyText = b.story || 'No content yet.';
-  document.getElementById('prev-story').textContent = storyText.slice(0, 1500) + (storyText.length > 1500 ? '\n\n[... content continues ...]' : '');
+  document.getElementById('prev-story').innerHTML = storyPreviewHTML(storyText, 3000);
   document.getElementById('prev-story-len').textContent = storyLen > 0
     ? `${storyLen.toLocaleString()} characters · ~${estPages} pages`
     : '';
@@ -1102,6 +1108,47 @@ function publishFromPreview() {
 }
 
 // ── EDIT (unpublished books) ───────────────────────────────────
+
+// ── IMPORT BOOK TEXT FROM WORD / PDF ─────────────────────────
+const IMPORT_TARGETS = {e:{text:'e-story',pages:'e-pages'}};
+async function importStory(prefix, input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  const t = IMPORT_TARGETS[prefix];
+  const ta = document.getElementById(t.text);
+  const st = document.getElementById(prefix + '-import-status');
+  if (!window.LeratoImport) { st.className = 'import-status err'; st.textContent = 'The importer did not load. Refresh the page and try again.'; return; }
+  if (ta.value.trim() && !confirm('This replaces the book text already in this box. Continue?')) return;
+  st.className = 'import-status'; st.textContent = 'Reading ' + file.name + '…';
+  try {
+    const r = await LeratoImport.importFile(file, { onProgress: (n, tot) => { st.textContent = 'Reading page ' + n + ' of ' + tot + '…'; } });
+    if (!r.markup.trim()) throw new Error('No text was found in this file.');
+    ta.value = r.markup;
+    const pg = document.getElementById(t.pages);
+    if (pg && !pg.value) pg.value = Math.max(1, Math.round(r.words / 250));
+    st.className = 'import-status ok';
+    st.textContent = '✓ ' + r.chapters + ' chapter' + (r.chapters === 1 ? '' : 's') + ' · ' + r.words.toLocaleString() + ' words imported' +
+      (r.skipped ? ' · title-page text left out ("' + r.skipped.slice(0, 40) + (r.skipped.length > 40 ? '…' : '') + '")' : '') +
+      (r.chapters < 2 ? ' · Tip: start each chapter with # Chapter title' : '') + '. Check it below, then save.';
+  } catch (e) {
+    st.className = 'import-status err';
+    st.textContent = (e && e.message) ? e.message : String(e);
+  }
+}
+function resetImportStatus(prefix) {
+  const st = document.getElementById(prefix + '-import-status');
+  if (st) { st.className = 'import-status'; st.textContent = ''; }
+}
+// shows formatted text; cuts long books at a line boundary
+function storyPreviewHTML(story, max) {
+  let s = story || '';
+  let more = false;
+  if (s.length > max) { s = s.slice(0, s.lastIndexOf('\n', max) > 0 ? s.lastIndexOf('\n', max) : max); more = true; }
+  return window.LeratoImport ? LeratoImport.toHTML(s) + (more ? '<div style="opacity:.6;margin-top:10px">[… content continues …]</div>' : '')
+                             : s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+}
+
 function openEdit(bookId) {
   const b = allBooks.find(x => x.id === bookId);
   if (!b) return;
@@ -1114,7 +1161,7 @@ function openEdit(bookId) {
   setCoverPreview(b.cover_image_url || '');
   coverStatus('Best at 2:3 (e.g. 1200×1800). Resized automatically.');
   set('e-featured', b.featured ? 'true' : 'false'); set('e-pages', b.total_pages);
-  set('e-story', b.story); set('e-free', b.free_chapter_count);
+  set('e-story', b.story); set('e-free', b.free_chapter_count); resetImportStatus('e');
   set('e-price', b.price_zar); set('e-subscription', b.requires_subscription ? 'true' : 'false');
   set('e-google', b.google_play_product_id); set('e-apple', b.apple_store_product_id);
   set('e-entitlement', b.revenuecat_entitlement_id);

@@ -7,6 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <script src="../vendor/supabase.js"></script>
 <script src="../config.js"></script>
+<script src="../vendor/lerato-import.js"></script>
 <style>
 :root{
   --bg:#1A0510;--surface:#2A0A1A;--surface2:#3A1228;
@@ -199,6 +200,11 @@ code{background:var(--surface2);padding:2px 5px;border-radius:3px;font-size:10px
   padding:4px;display:flex;align-items:center;transition:color 0.15s;
 }
 .pw-toggle:hover{color:var(--cream);}
+
+/* ── book text import ── */
+.import-box{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px;}
+.import-status{font-size:11px;color:var(--muted);}
+.import-status.ok{color:#66BB6A;}.import-status.err{color:#E57373;}
 </style>
 </head>
 <body>
@@ -381,7 +387,8 @@ code{background:var(--surface2);padding:2px 5px;border-radius:3px;font-size:10px
           <div class="tab-panel" id="add-tab-content">
             <div class="form-group">
               <label>Book Text *</label>
-              <p class="hint" style="margin-bottom:8px">Use headings for chapters: <code># Chapter 1</code> or <code>## The Beginning</code></p>
+<div class="import-box"><input type="file" id="add-import-file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none" onchange="importStory('add', this)"><button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('add-import-file').click()">⬆ Upload Word / PDF</button><span class="import-status" id="add-import-status"></span></div><p class="hint" style="margin-bottom:8px">Upload a Word (.docx) or PDF and the formatting comes with it: bold, italic, underline, centred and right-aligned lines, sub-headings and chapter titles. Word files are best; scanned PDFs cannot be read. You can still edit the text below. Tags: <code>&lt;b&gt;bold&lt;/b&gt;</code> <code>&lt;i&gt;italic&lt;/i&gt;</code> <code>&lt;u&gt;underline&lt;/u&gt;</code> <code>&lt;center&gt;line&lt;/center&gt;</code> <code>&lt;right&gt;line&lt;/right&gt;</code> <code>&lt;h&gt;sub-heading&lt;/h&gt;</code></p>
+              <p class="hint" style="margin-bottom:8px">Chapters start with a heading line: <code># Chapter 1</code> or <code>## The Beginning</code></p>
               <textarea id="add-story" rows="14" placeholder="# Chapter 1&#10;&#10;Your story begins here...&#10;&#10;# Chapter 2&#10;&#10;Continue the story..."></textarea>
             </div>
             <div class="form-group">
@@ -493,7 +500,7 @@ code{background:var(--surface2);padding:2px 5px;border-radius:3px;font-size:10px
           <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
             <span id="view-story-len" style="font-size:11px;color:var(--muted);"></span>
           </div>
-          <div class="ro-field" id="view-story" style="white-space:pre-wrap;line-height:1.7;max-height:360px;overflow-y:auto;font-family:'Cormorant Garamond',serif;font-size:15px;"></div>
+          <div class="ro-field" id="view-story" style="line-height:1.7;max-height:360px;overflow-y:auto;font-family:'Cormorant Garamond',serif;font-size:15px;"></div>
         </div>
         <div class="form-group">
           <label>Free Chapter Count</label>
@@ -569,7 +576,7 @@ code{background:var(--surface2);padding:2px 5px;border-radius:3px;font-size:10px
         </div>
       </div>
       <div class="tab-panel" id="edit-tab-content">
-        <div class="form-group"><label>Book Text</label><textarea id="edit-story" rows="12"></textarea></div>
+        <div class="form-group"><label>Book Text</label><div class="import-box"><input type="file" id="edit-import-file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none" onchange="importStory('edit', this)"><button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('edit-import-file').click()">⬆ Upload Word / PDF</button><span class="import-status" id="edit-import-status"></span></div><p class="hint" style="margin-bottom:8px">Upload a Word (.docx) or PDF and the formatting comes with it: bold, italic, underline, centred and right-aligned lines, sub-headings and chapter titles. Word files are best; scanned PDFs cannot be read. You can still edit the text below. Tags: <code>&lt;b&gt;bold&lt;/b&gt;</code> <code>&lt;i&gt;italic&lt;/i&gt;</code> <code>&lt;u&gt;underline&lt;/u&gt;</code> <code>&lt;center&gt;line&lt;/center&gt;</code> <code>&lt;right&gt;line&lt;/right&gt;</code> <code>&lt;h&gt;sub-heading&lt;/h&gt;</code></p><textarea id="edit-story" rows="12"></textarea></div>
         <div class="form-group"><label>Free Chapter Count</label><input type="number" id="edit-free-chapters" min="1"></div>
       </div>
       <div class="tab-panel" id="edit-tab-pricing">
@@ -774,7 +781,7 @@ function openEdit(bookId) {
   document.getElementById('edit-description').value     = b.description||'';
   document.getElementById('edit-cover').value           = b.cover_image_url||'';
   setCoverPreview('edit', b.cover_image_url||''); coverStatus('edit','Upload a new image to replace the current cover.');
-  document.getElementById('edit-story').value           = b.story||'';
+  document.getElementById('edit-story').value           = b.story||''; resetImportStatus('edit');
   document.getElementById('edit-free-chapters').value   = b.free_chapter_count||2;
   document.getElementById('edit-price').value           = b.price_zar||'';
   document.getElementById('edit-product-id-display').textContent = b.product_id || 'Not yet assigned by admin';
@@ -826,8 +833,50 @@ function closeModal() {
   editingBookId=null;
 }
 
+
+// ── IMPORT BOOK TEXT FROM WORD / PDF ─────────────────────────
+const IMPORT_TARGETS = {add:{text:'add-story',pages:'add-pages'},edit:{text:'edit-story',pages:'edit-pages'}};
+async function importStory(prefix, input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  const t = IMPORT_TARGETS[prefix];
+  const ta = document.getElementById(t.text);
+  const st = document.getElementById(prefix + '-import-status');
+  if (!window.LeratoImport) { st.className = 'import-status err'; st.textContent = 'The importer did not load. Refresh the page and try again.'; return; }
+  if (ta.value.trim() && !confirm('This replaces the book text already in this box. Continue?')) return;
+  st.className = 'import-status'; st.textContent = 'Reading ' + file.name + '…';
+  try {
+    const r = await LeratoImport.importFile(file, { onProgress: (n, tot) => { st.textContent = 'Reading page ' + n + ' of ' + tot + '…'; } });
+    if (!r.markup.trim()) throw new Error('No text was found in this file.');
+    ta.value = r.markup;
+    const pg = document.getElementById(t.pages);
+    if (pg && !pg.value) pg.value = Math.max(1, Math.round(r.words / 250));
+    st.className = 'import-status ok';
+    st.textContent = '✓ ' + r.chapters + ' chapter' + (r.chapters === 1 ? '' : 's') + ' · ' + r.words.toLocaleString() + ' words imported' +
+      (r.skipped ? ' · title-page text left out ("' + r.skipped.slice(0, 40) + (r.skipped.length > 40 ? '…' : '') + '")' : '') +
+      (r.chapters < 2 ? ' · Tip: start each chapter with # Chapter title' : '') + '. Check it below, then save.';
+  } catch (e) {
+    st.className = 'import-status err';
+    st.textContent = (e && e.message) ? e.message : String(e);
+  }
+}
+function resetImportStatus(prefix) {
+  const st = document.getElementById(prefix + '-import-status');
+  if (st) { st.className = 'import-status'; st.textContent = ''; }
+}
+// shows formatted text; cuts long books at a line boundary
+function storyPreviewHTML(story, max) {
+  let s = story || '';
+  let more = false;
+  if (s.length > max) { s = s.slice(0, s.lastIndexOf('\n', max) > 0 ? s.lastIndexOf('\n', max) : max); more = true; }
+  return window.LeratoImport ? LeratoImport.toHTML(s) + (more ? '<div style="opacity:.6;margin-top:10px">[… content continues …]</div>' : '')
+                             : s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+}
+
 // ── ADD BOOK ──────────────────────────────────────────────────
 function clearAddForm() {
+  resetImportStatus('add');
   ['add-title','add-subtitle','add-description','add-cover','add-story','add-price'].forEach(id=>{
     document.getElementById(id).value='';
   });
@@ -1027,7 +1076,7 @@ function openView(bookId) {
   // Content tab
   const storyLen = b.story ? b.story.length : 0;
   const estPages = storyLen > 0 ? Math.round(storyLen / 1800) : null;
-  document.getElementById('view-story').textContent       = b.story || '—';
+  document.getElementById('view-story').innerHTML         = b.story ? storyPreviewHTML(b.story, 60000) : '—';
   document.getElementById('view-story-len').textContent   = storyLen > 0
     ? `${storyLen.toLocaleString()} characters · ~${estPages} pages` : '';
   document.getElementById('view-free-chapters').textContent = b.free_chapter_count
