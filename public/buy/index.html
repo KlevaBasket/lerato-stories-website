@@ -53,7 +53,7 @@ input:focus{border-color:var(--accent);}
 <div class="wrap">
   <div class="brand">Lerato Stories</div>
   <div class="card" id="root"><div class="spin"></div><p class="center msg info">Loading…</p></div>
-  <p class="fine">Card payments are processed securely by PayFast. We never see or store your card details.</p>
+  <p class="fine">Payments are processed securely by Stitch. We never see or store your card details.</p>
 </div>
 
 <script>
@@ -96,7 +96,7 @@ async function fnError(error) {
 
 /* ───────── data ───────── */
 async function loadItem() {
-  const { data, error } = await sb.functions.invoke('payfast-checkout', { body: { action: 'info', kind, id: itemId } });
+  const { data, error } = await sb.functions.invoke('stitch-checkout', { body: { action: 'info', kind, id: itemId } });
   if (error) throw new Error(await fnError(error));
   item = data;
 }
@@ -120,13 +120,11 @@ async function magicLink(email) {
 async function pay() {
   busy = true; setNote(); render();
   try {
-    const { data, error } = await sb.functions.invoke('payfast-checkout', { body: { action: 'checkout', kind, id: itemId } });
+    const { data, error } = await sb.functions.invoke('stitch-checkout', { body: { action: 'checkout', kind, id: itemId } });
     if (error) throw new Error(await fnError(error));
     if (data.owned) { item.owned = true; busy = false; render(); return; }
-    const form = el('form', { method: 'post', action: data.url });
-    data.fields.forEach(([k, v]) => form.append(el('input', { type: 'hidden', name: k, value: v })));
-    document.body.append(form);
-    form.submit();
+    if (!data.url) throw new Error('Could not open the payment page.');
+    location.href = data.url;
   } catch (e) {
     busy = false; setNote('err', e.message || String(e)); render();
   }
@@ -198,7 +196,7 @@ function viewItem() {
     kids.push(whoBar(), el('div', { class: 'msg ok' }, 'You already own this. Open the Lerato Stories app and it will be in your library.'));
   } else {
     kids.push(whoBar(),
-      el('button', { class: 'btn', disabled: busy ? '' : null, onclick: pay }, busy ? 'Opening PayFast…' : 'Pay ' + money(item.price) + ' by card'),
+      el('button', { class: 'btn', disabled: busy ? '' : null, onclick: pay }, busy ? 'Opening secure checkout…' : 'Pay ' + money(item.price) + ' by card or Capitec Pay'),
       el('div', { class: 'msg info center' }, 'One-time payment. Yours forever, no subscription.'),
       noteEl());
   }

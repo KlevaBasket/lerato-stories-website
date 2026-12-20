@@ -286,7 +286,7 @@ export default function BooksClient({ initialBooks }: { initialBooks: CatalogBoo
                 </div>
                 <div style={{ fontFamily: sans, fontSize: 26, fontWeight: 600, color: gold, marginTop: 16 }}>{priceText(open)}</div>
                 <div className="lb-acts" style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 16 }}>
-                  {priceNum(open) !== null && (priceNum(open) as number) >= 5 && (
+                  {priceNum(open) !== null && (priceNum(open) as number) >= 1 && (
                     <a href={`${BASE}/buy/?book=${encodeURIComponent(open.id)}`} style={btn(true)}>
                       Buy by card · {money(priceNum(open) as number)}
                     </a>
