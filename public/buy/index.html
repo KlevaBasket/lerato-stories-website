@@ -223,7 +223,7 @@ function viewMessage(title, text, cls, withSpinner, action) {
     withSpinner ? el('div', { class: 'spin' }) : null,
     el('div', { class: 'big' }, title),
     el('p', { class: 'msg ' + (cls || 'info') }, text),
-    action ? el('a', { class: 'btn', href: action.href, target: '_blank', rel: 'noopener' }, action.label) : null));
+    ...[].concat(action || []).map((a, i) => el('a', { class: 'btn' + (i ? ' ghost' : ''), href: a.href, target: a.same ? '_self' : '_blank', rel: 'noopener' }, a.label))));
 }
 
 /* ───────── return from PayFast ───────── */
@@ -237,12 +237,13 @@ async function viewOrder() {
   clearInterval(pollTimer);
   const check = async () => {
     tries++;
-    const { data } = await sb.from('web_orders').select('status,item_title').eq('id', orderId).maybeSingle();
+    const { data } = await sb.from('web_orders').select('status,item_title,kind,item_id').eq('id', orderId).maybeSingle();
     if (data && data.status === 'complete') {
       clearInterval(pollTimer); forgetOrder();
-      viewMessage('Payment received', (data.item_title || 'Your purchase') + ' is now unlocked. To keep reading, get the Lerato Stories app and sign in with ' +
-        (session.user.email || 'this email') + '. It will be waiting in your Library.', 'ok', false,
-        { href: PLAY_URL, label: 'Get the app' });
+      viewMessage('Payment received', (data.item_title || 'Your purchase') + ' is now unlocked. Open the Lerato Stories app and sign in with ' +
+        (session.user.email || 'this email') + '. If you do not have the app yet, get it first. Your book will be waiting in your Library.', 'ok', false,
+        [].concat(data.kind === 'book' && data.item_id ? [{ href: 'leratostories://book?bookId=' + encodeURIComponent(data.item_id), label: 'Open in the app', same: true }] : [],
+          [{ href: PLAY_URL, label: 'Get the app' }]));
     } else if (data && (data.status === 'cancelled' || data.status === 'failed')) {
       clearInterval(pollTimer); forgetOrder();
       viewMessage('Payment not completed', 'You have not been charged. You can go back and try again.', 'err');
