@@ -62,9 +62,20 @@ const root = document.getElementById('root');
 const qs = new URLSearchParams(location.search);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const orderId = qs.get('order');
 const kind = qs.get('series') ? 'series' : 'book';
 const itemId = qs.get('series') || qs.get('book');
+// Stitch may send the reader back without our order number, so the page remembers it before leaving
+const PENDING = 'lerato_pending_order';
+function pendingOrder() {
+  try {
+    const o = JSON.parse(localStorage.getItem(PENDING) || 'null');
+    if (o && UUID.test(o.id) && Date.now() - o.t < 3 * 3600 * 1000) return o.id;
+  } catch (e) {}
+  return null;
+}
+function rememberOrder(id) { try { localStorage.setItem(PENDING, JSON.stringify({ id, t: Date.now() })); } catch (e) {} }
+function forgetOrder() { try { localStorage.removeItem(PENDING); } catch (e) {} }
+const orderId = qs.get('order') || (!itemId ? pendingOrder() : null);
 const cancelled = qs.get('cancelled') === '1';
 
 let session = null;
@@ -124,6 +135,7 @@ async function pay() {
     if (error) throw new Error(await fnError(error));
     if (data.owned) { item.owned = true; busy = false; render(); return; }
     if (!data.url) throw new Error('Could not open the payment page.');
+    if (data.orderId) rememberOrder(data.orderId);
     location.href = data.url;
   } catch (e) {
     busy = false; setNote('err', e.message || String(e)); render();
@@ -227,12 +239,12 @@ async function viewOrder() {
     tries++;
     const { data } = await sb.from('web_orders').select('status,item_title').eq('id', orderId).maybeSingle();
     if (data && data.status === 'complete') {
-      clearInterval(pollTimer);
+      clearInterval(pollTimer); forgetOrder();
       viewMessage('Payment received', (data.item_title || 'Your purchase') + ' is now unlocked. To keep reading, get the Lerato Stories app and sign in with ' +
         (session.user.email || 'this email') + '. It will be waiting in your Library.', 'ok', false,
         { href: PLAY_URL, label: 'Get the app' });
     } else if (data && (data.status === 'cancelled' || data.status === 'failed')) {
-      clearInterval(pollTimer);
+      clearInterval(pollTimer); forgetOrder();
       viewMessage('Payment not completed', 'You have not been charged. You can go back and try again.', 'err');
     } else if (tries >= 30) {
       clearInterval(pollTimer);
