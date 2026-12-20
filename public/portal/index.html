@@ -602,6 +602,17 @@ code{background:var(--surface2);padding:2px 5px;border-radius:3px;font-size:10px
 const { createClient } = supabase;
 const sb = createClient(LERATO_CONFIG.supabaseUrl, LERATO_CONFIG.supabaseAnonKey);
 
+
+// Book text is kept in a separate locked table. This loads it for the book being opened.
+async function loadStoryInto(b){
+  if (!b || b.story) return b;
+  try {
+    const { data, error } = await sb.rpc('get_book_story', { p_book_id: b.id });
+    if (!error && typeof data === 'string') b.story = data;
+  } catch (e) { console.warn('story load failed', e); }
+  return b;
+}
+
 let currentUser = null;
 let currentAuthor = null;
 let allBooks = [];
@@ -759,9 +770,10 @@ function renderTable() {
 }
 
 // ── EDIT ──────────────────────────────────────────────────────
-function openEdit(bookId) {
+async function openEdit(bookId) {
   editingBookId = bookId;
   const b = allBooks.find(x=>x.id===bookId);
+  await loadStoryInto(b);
   if (!b) return;
 
   document.getElementById('edit-modal-title').textContent = `Edit: ${b.title||'Untitled'}`;
@@ -1026,8 +1038,9 @@ function showToast(msg,type='success') {
 }
 
 // ── VIEW (published books — read only) ───────────────────────
-function openView(bookId) {
+async function openView(bookId) {
   const b = allBooks.find(x => x.id === bookId);
+  await loadStoryInto(b);
   if (!b) return;
 
   const na = '<span style="color:var(--muted);font-style:italic">Not provided</span>';
@@ -1074,7 +1087,7 @@ function openView(bookId) {
     : na;
 
   // Content tab
-  const storyLen = b.story ? b.story.length : 0;
+  const storyLen = b.story ? b.story.length : (b.story_chars || 0);
   const estPages = storyLen > 0 ? Math.round(storyLen / 1800) : null;
   document.getElementById('view-story').innerHTML         = b.story ? storyPreviewHTML(b.story, 60000) : '—';
   document.getElementById('view-story-len').textContent   = storyLen > 0

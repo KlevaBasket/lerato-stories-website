@@ -626,6 +626,17 @@ select option{background:var(--surface2);}
 <script>
 const { createClient } = supabase;
 const sb = createClient(LERATO_CONFIG.supabaseUrl, LERATO_CONFIG.supabaseAnonKey);
+
+// Book text is kept in a separate locked table. This loads it for the book being opened.
+async function loadStoryInto(b){
+  if (!b || b.story) return b;
+  try {
+    const { data, error } = await sb.rpc('get_book_story', { p_book_id: b.id });
+    if (!error && typeof data === 'string') b.story = data;
+  } catch (e) { console.warn('story load failed', e); }
+  return b;
+}
+
 const ADMIN_EMAILS = LERATO_CONFIG.adminEmails;
 
 let allBooks = [];
@@ -739,7 +750,7 @@ function renderBooks() {
     if (currentFilter === 'all')       return true;
     if (currentFilter === 'published') return b.is_published;
     if (currentFilter === 'rejected')  return b.review_status === 'rejected';
-    if (currentFilter === 'draft')     return !b.is_published && !b.review_status && b.story;
+    if (currentFilter === 'draft')     return !b.is_published && !b.review_status && (b.story || b.story_chars > 0);
     if (currentFilter === 'pending')   return !b.is_published && !b.review_status;
     return true;
   });
@@ -756,7 +767,7 @@ function renderBooks() {
   const cards = books.map(b => {
     const status = b.is_published ? 'published'
       : b.review_status === 'rejected' ? 'rejected'
-      : b.story ? 'pending' : 'draft';
+      : (b.story || b.story_chars > 0) ? 'pending' : 'draft';
 
     const statusBadge = {
       published: '<span class="badge badge-published">✓ Published</span>',
@@ -824,9 +835,10 @@ function renderBooks() {
 }
 
 // ── ACTIONS ────────────────────────────────────────────────────
-function publish(bookId) {
+async function publish(bookId) {
   publishingBookId = bookId;
   const b = allBooks.find(x => x.id === bookId);
+  await loadStoryInto(b);
   if (!b) return;
 
   // Pre-fill fields
@@ -838,7 +850,7 @@ function publish(bookId) {
 
   // Build checklist
   const totalPages = b.total_pages;
-  const storyLen   = b.story ? b.story.length : 0;
+  const storyLen   = b.story ? b.story.length : (b.story_chars || 0);
   const estimatedPages = storyLen > 0 ? Math.round(storyLen / 1800) : 0;
 
   const checks = [
@@ -1014,9 +1026,10 @@ async function confirmReject() {
 }
 
 // ── PREVIEW ────────────────────────────────────────────────────
-function openPreview(bookId) {
+async function openPreview(bookId) {
   previewingBookId = bookId;
   const b = allBooks.find(x => x.id === bookId);
+  await loadStoryInto(b);
   if (!b) return;
 
   // Header
@@ -1054,7 +1067,7 @@ function openPreview(bookId) {
 
   // Metadata grid
   const na = '<span style="color:var(--muted);font-style:italic">Not set</span>';
-  const storyLen = b.story ? b.story.length : 0;
+  const storyLen = b.story ? b.story.length : (b.story_chars || 0);
   const estPages = storyLen > 0 ? Math.round(storyLen / 1800) : null;
 
   document.getElementById('prev-author').innerHTML       = b.author_name || na;
@@ -1149,8 +1162,9 @@ function storyPreviewHTML(story, max) {
                              : s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 }
 
-function openEdit(bookId) {
+async function openEdit(bookId) {
   const b = allBooks.find(x => x.id === bookId);
+  await loadStoryInto(b);
   if (!b) return;
   if (b.is_published) { showToast('Unpublish the book before editing it.', 'error'); return; }
   editingBookId = bookId;

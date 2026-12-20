@@ -50,6 +50,8 @@ export default function BooksClient({ initialBooks }: { initialBooks: CatalogBoo
   const [sort, setSort] = useState<SortKey>("new");
   const [open, setOpen] = useState<CatalogBook | null>(null);
   const [wantedId, setWantedId] = useState<string | null>(null);
+  // real website price for the open book, from the checkout function (one source of truth)
+  const [web, setWeb] = useState<{ id: string; price: number; appPrice: number; pct: number } | null>(null);
 
   // links like /books?genre=Romance or /books?book=<id>
   useEffect(() => {
@@ -156,6 +158,24 @@ export default function BooksClient({ initialBooks }: { initialBooks: CatalogBoo
       setWantedId(null);
     }
   }, [wantedId, books]);
+
+  // ask the checkout function what the website charges for the open book
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    (async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("stitch-checkout", {
+          body: { action: "info", kind: "book", id: open.id },
+        });
+        if (!alive || error || !data || data.price == null) return;
+        setWeb({ id: open.id, price: Number(data.price), appPrice: Number(data.appPrice ?? data.price), pct: Number(data.discountPercent ?? 0) });
+      } catch {
+        /* the button still works without the discount label */
+      }
+    })();
+    return () => { alive = false; };
+  }, [open]);
 
   // Esc closes, page behind does not scroll
   useEffect(() => {
@@ -284,16 +304,41 @@ export default function BooksClient({ initialBooks }: { initialBooks: CatalogBoo
                     <span key={String(c)} style={{ fontFamily: sans, fontSize: 12, border, borderRadius: 999, padding: "5px 12px", color: cream }}>{c}</span>
                   ))}
                 </div>
-                <div style={{ fontFamily: sans, fontSize: 26, fontWeight: 600, color: gold, marginTop: 16 }}>{priceText(open)}</div>
-                <div className="lb-acts" style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 16 }}>
-                  {priceNum(open) !== null && (priceNum(open) as number) >= 1 && (
-                    <a href={`${BASE}/buy/?book=${encodeURIComponent(open.id)}`} style={btn(true)}>
-                      Buy by card · {money(priceNum(open) as number)}
-                    </a>
-                  )}
-                  <a href={`leratostories://book?bookId=${encodeURIComponent(open.id)}`} style={btn(false)}>Open in the app</a>
-                  <a href={PLAY} target="_blank" rel="noopener noreferrer" style={btn(false)}>Get the app</a>
-                </div>
+                {(() => {
+                  const p = priceNum(open);
+                  const w = web && web.id === open.id ? web : null;
+                  const canBuyWeb = p !== null && p >= 1;
+                  const discounted = !!w && w.pct > 0 && w.price < w.appPrice;
+                  const webAmount = w ? w.price : p;
+                  return (
+                    <div style={{ marginTop: 16, display: "grid", gap: 10, maxWidth: 420 }}>
+                      {canBuyWeb && (
+                        <a href={`${BASE}/buy/?book=${encodeURIComponent(open.id)}`} style={{ ...btn(true), justifyContent: "space-between", padding: "14px 20px" }}>
+                          <span>
+                            Pay by card or Capitec Pay
+                            {discounted && <span style={{ marginLeft: 8, background: "#7a1f3a", color: cream, fontSize: 11, padding: "2px 8px", borderRadius: 999 }}>{w!.pct}% OFF</span>}
+                          </span>
+                          <span>
+                            {discounted && <s style={{ opacity: 0.55, fontWeight: 400, marginRight: 8 }}>{money(w!.appPrice)}</s>}
+                            {money(webAmount as number)}
+                          </span>
+                        </a>
+                      )}
+                      {(open.free_chapter_count ?? 0) > 0 && (
+                        <a href={`${BASE}/read/?book=${encodeURIComponent(open.id)}`} style={{ ...btn(false), padding: "14px 20px" }}>
+                          Read the first {open.free_chapter_count} {open.free_chapter_count === 1 ? "chapter" : "chapters"} free
+                        </a>
+                      )}
+                      <a href={PLAY} target="_blank" rel="noopener noreferrer" style={{ ...btn(false), justifyContent: "space-between", padding: "14px 20px" }}>
+                        <span>In-app purchase</span>
+                        <span style={{ color: gold }}>{priceText(open)}</span>
+                      </a>
+                      <a href={`leratostories://book?bookId=${encodeURIComponent(open.id)}`} style={{ ...btn(false), border: "none", fontWeight: 400, color: muted, padding: "4px 0" }}>
+                        Already have the app? Open this book there
+                      </a>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
             {open.description && (

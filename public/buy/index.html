@@ -138,7 +138,9 @@ function itemHeader() {
       el('h1', {}, item.title),
       item.author ? el('div', { class: 'by' }, 'by ' + item.author) : null,
       el('div', { class: 'tag' }, kind === 'series' ? 'Video series' : 'E-book'),
-      item.price ? el('div', { class: 'price' }, money(item.price)) : null));
+      item.price ? el('div', { class: 'price' }, money(item.price),
+        item.discountPercent ? el('span', { style: 'margin-left:8px;font-size:13px;color:var(--muted);text-decoration:line-through;font-weight:400' }, money(item.appPrice)) : null) : null,
+      item.discountPercent ? el('div', { class: 'tag' }, 'Save ' + item.discountPercent + '% when you pay on the website') : null));
 }
 function noteEl() { return note ? el('div', { class: 'msg ' + note.cls }, note.text) : null; }
 
@@ -203,11 +205,13 @@ function viewItem() {
   root.replaceChildren(...kids);
 }
 
-function viewMessage(title, text, cls, withSpinner) {
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.mycompany.leratobooks&pcampaignid=web_share';
+function viewMessage(title, text, cls, withSpinner, action) {
   root.replaceChildren(el('div', { class: 'center' },
     withSpinner ? el('div', { class: 'spin' }) : null,
     el('div', { class: 'big' }, title),
-    el('p', { class: 'msg ' + (cls || 'info') }, text)));
+    el('p', { class: 'msg ' + (cls || 'info') }, text),
+    action ? el('a', { class: 'btn', href: action.href, target: '_blank', rel: 'noopener' }, action.label) : null));
 }
 
 /* ───────── return from PayFast ───────── */
@@ -224,8 +228,9 @@ async function viewOrder() {
     const { data } = await sb.from('web_orders').select('status,item_title').eq('id', orderId).maybeSingle();
     if (data && data.status === 'complete') {
       clearInterval(pollTimer);
-      viewMessage('Payment received', (data.item_title || 'Your purchase') + ' is now unlocked. Open the Lerato Stories app, sign in with ' +
-        (session.user.email || 'this email') + ', and find it in your Library.', 'ok');
+      viewMessage('Payment received', (data.item_title || 'Your purchase') + ' is now unlocked. To keep reading, get the Lerato Stories app and sign in with ' +
+        (session.user.email || 'this email') + '. It will be waiting in your Library.', 'ok', false,
+        { href: PLAY_URL, label: 'Get the app' });
     } else if (data && (data.status === 'cancelled' || data.status === 'failed')) {
       clearInterval(pollTimer);
       viewMessage('Payment not completed', 'You have not been charged. You can go back and try again.', 'err');
