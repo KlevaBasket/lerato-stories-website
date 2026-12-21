@@ -315,7 +315,7 @@ export default function BooksClient({ initialBooks }: { initialBooks: CatalogBoo
                       {canBuyWeb && (
                         <a href={`${BASE}/buy/?book=${encodeURIComponent(open.id)}`} style={{ ...btn(true), justifyContent: "space-between", padding: "14px 20px" }}>
                           <span>
-                            Pay by card or Capitec Pay
+                            Pay by card
                             {discounted && <span style={{ marginLeft: 8, background: "#7a1f3a", color: cream, fontSize: 11, padding: "2px 8px", borderRadius: 999 }}>{w!.pct}% OFF</span>}
                           </span>
                           <span>

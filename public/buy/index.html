@@ -222,7 +222,7 @@ function viewItem() {
     kids.push(whoBar(), el('div', { class: 'msg ok' }, 'You already own this. Open the Lerato Stories app and it will be in your library.'));
   } else {
     kids.push(whoBar(),
-      el('button', { class: 'btn', disabled: busy ? '' : null, onclick: pay }, busy ? 'Opening secure checkout…' : 'Pay ' + money(item.price) + ' by card or Capitec Pay'),
+      el('button', { class: 'btn', disabled: busy ? '' : null, onclick: pay }, busy ? 'Opening secure checkout…' : 'Pay ' + money(item.price) + ' by card'),
       el('div', { class: 'msg info center' }, 'One-time payment. Yours forever, no subscription.'),
       noteEl());
   }

@@ -125,7 +125,6 @@ export default function ReaderClient() {
   const [view, setView] = useState({ w: 390, h: 700 });
   const [counts, setCounts] = useState<number[] | null>(null);
   const [cur, setCur] = useState(0);
-  const [overlay, setOverlay] = useState(true);
   const [sheet, setSheet] = useState(false);
   const [fontsTick, setFontsTick] = useState(0);
   const anchor = useRef<Anchor>({ k: "cover", ci: 0, frac: 0 });
@@ -243,7 +242,7 @@ export default function ReaderClient() {
     restored.current = true;
   }, [vpages, counts]);
 
-  const goTo = useCallback((i: number, keepOverlay = false) => {
+  const goTo = useCallback((i: number) => {
     if (!vpages.length) return;
     const n = clamp(i, 0, vpages.length - 1);
     const p = vpages[n];
@@ -251,7 +250,6 @@ export default function ReaderClient() {
     anchor.current = { k: p.k, ci: p.k === "ch" ? p.ci : 0, frac: p.k === "ch" && pc > 1 ? p.pi / (pc - 1) : 0 };
     if (bookId) { try { localStorage.setItem(`lerato-read-pos:${bookId}`, JSON.stringify(anchor.current)); } catch { /* ignore */ } }
     setCur(n);
-    if (!keepOverlay) setOverlay(false);
   }, [vpages, counts, bookId]);
 
   const next = useCallback(() => goTo(cur + 1), [goTo, cur]);
@@ -365,7 +363,7 @@ export default function ReaderClient() {
         <div style={{ display: "grid", gap: 10, width: "100%", maxWidth: 400 }}>
           {canBuy && (
             <a href={`${BASE}/buy/?book=${encodeURIComponent(book.id)}&from=read`} style={{ ...btn(true), flexDirection: "column", justifyContent: "center", gap: 4, padding: "14px 18px" }}>
-              <span>Buy by card or Capitec Pay</span>
+              <span>Buy by card</span>
               <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontWeight: 700 }}>
                 {discounted && <s style={{ opacity: 0.55, fontWeight: 400 }}>{money(book.appPrice!)}</s>}
                 <span>{money(book.webPrice!)}</span>
@@ -420,11 +418,11 @@ export default function ReaderClient() {
         }}>
         {content}
 
-        {/* tap zones: left = back, right = forward, middle = show / hide the bar (as in the app) */}
+        {/* tap zones: left = back, right (and middle) = forward. The top bar never hides. */}
         {page && page.k !== "toc" && page.k !== "pay" && page.k !== "end" && (
           <div style={{ position: "absolute", left: 0, right: 0, top: 56, bottom: 40, display: "flex", zIndex: 2 }}>
             <div style={{ flex: "0 0 30%" }} onClick={prev} />
-            <div style={{ flex: 1 }} onClick={() => setOverlay((v) => !v)} />
+            <div style={{ flex: 1 }} onClick={next} />
             <div style={{ flex: "0 0 30%" }} onClick={next} />
           </div>
         )}
@@ -435,10 +433,10 @@ export default function ReaderClient() {
           </>
         )}
 
-        {/* top bar: contents, home, settings */}
-        {overlay && (
-          <div style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 5, display: "flex", alignItems: "center", gap: 4, padding: "8px 10px", background: `linear-gradient(${th.bg}, ${th.bg}00)` }}>
-            <button aria-label="Contents" onClick={() => goTo(tocIndex, true)} style={{ background: "none", border: "none", color: fg, cursor: "pointer", padding: 8 }}><Icon d={I_MENU} /></button>
+        {/* top bar: contents, home, settings. Always visible. */}
+        {(
+          <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 48, boxSizing: "border-box", zIndex: 5, display: "flex", alignItems: "center", gap: 4, padding: "0 10px", background: th.bg, borderBottom: `1px solid ${faint}` }}>
+            <button aria-label="Contents" onClick={() => goTo(tocIndex)} style={{ background: "none", border: "none", color: fg, cursor: "pointer", padding: 8 }}><Icon d={I_MENU} /></button>
             <a aria-label="Back to the book" href={backHref} style={{ color: fg, padding: 8, display: "flex" }}><Icon d={I_HOME} /></a>
             <span style={{ flex: 1 }} />
             <button aria-label="Reader settings" onClick={() => setSheet(true)} style={{ background: faint, border: "none", color: fg, cursor: "pointer", padding: 8, borderRadius: 22, display: "flex" }}><Icon d={I_TUNE} /></button>
