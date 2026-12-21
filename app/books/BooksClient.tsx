@@ -165,7 +165,7 @@ export default function BooksClient({ initialBooks }: { initialBooks: CatalogBoo
     let alive = true;
     (async () => {
       try {
-        const { data, error } = await supabase.functions.invoke("stitch-checkout", {
+        const { data, error } = await supabase.functions.invoke("payfast-checkout", {
           body: { action: "info", kind: "book", id: open.id },
         });
         if (!alive || error || !data || data.price == null) return;
@@ -307,7 +307,7 @@ export default function BooksClient({ initialBooks }: { initialBooks: CatalogBoo
                 {(() => {
                   const p = priceNum(open);
                   const w = web && web.id === open.id ? web : null;
-                  const canBuyWeb = p !== null && p >= 1;
+                  const canBuyWeb = p !== null && p >= 5;
                   const discounted = !!w && w.pct > 0 && w.price < w.appPrice;
                   const webAmount = w ? w.price : p;
                   return (

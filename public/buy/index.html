@@ -53,7 +53,7 @@ input:focus{border-color:var(--accent);}
 <div class="wrap">
   <div class="brand">Lerato Stories</div>
   <div class="card" id="root"><div class="spin"></div><p class="center msg info">Loading…</p></div>
-  <p class="fine">Payments are processed securely by Stitch. We never see or store your card details.</p>
+  <p class="fine">Payments are processed securely by PayFast. We never see or store your card details.</p>
 </div>
 
 <script>
@@ -64,7 +64,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const kind = qs.get('series') ? 'series' : 'book';
 const itemId = qs.get('series') || qs.get('book');
-// Stitch may send the reader back without our order number, so the page remembers it before leaving
+// The payment provider may send the reader back without our order number, so the page remembers it before leaving
+// which Supabase function takes the payment (payfast-checkout or stitch-checkout)
+const CHECKOUT_FN = 'payfast-checkout';
 const PENDING = 'lerato_pending_order';
 function pendingOrder() {
   try {
@@ -107,7 +109,7 @@ async function fnError(error) {
 
 /* ───────── data ───────── */
 async function loadItem() {
-  const { data, error } = await sb.functions.invoke('stitch-checkout', { body: { action: 'info', kind, id: itemId } });
+  const { data, error } = await sb.functions.invoke(CHECKOUT_FN, { body: { action: 'info', kind, id: itemId } });
   if (error) throw new Error(await fnError(error));
   item = data;
 }
@@ -131,11 +133,21 @@ async function magicLink(email) {
 async function pay() {
   busy = true; setNote(); render();
   try {
-    const { data, error } = await sb.functions.invoke('stitch-checkout', { body: { action: 'checkout', kind, id: itemId } });
+    const { data, error } = await sb.functions.invoke(CHECKOUT_FN, { body: { action: 'checkout', kind, id: itemId } });
     if (error) throw new Error(await fnError(error));
     if (data.owned) { item.owned = true; busy = false; render(); return; }
     if (!data.url) throw new Error('Could not open the payment page.');
     if (data.orderId) rememberOrder(data.orderId);
+    if (data.fields) {
+      // PayFast takes a signed form POST
+      const f = document.createElement('form');
+      f.method = 'POST'; f.action = data.url; f.style.display = 'none';
+      for (const [k, v] of data.fields) {
+        const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i);
+      }
+      document.body.appendChild(f); f.submit();
+      return;
+    }
     location.href = data.url;
   } catch (e) {
     busy = false; setNote('err', e.message || String(e)); render();
